@@ -1,14 +1,18 @@
 import { useState } from 'react'
+import { useAuth } from '../auth'
 import { Button, Card, Field, Modal, PageHeader, Table } from '../components/ui'
 import { roleLabel } from '../lib/format'
 import type { Role } from '../types'
 import {
   useCreateUserRestApi,
+  useDeleteUserRestApi,
   useGetUsersRestApi,
+  useUpdateUserRestApi,
   type UserItem,
 } from '../hooks/api/useUsersRestApi'
 
 interface UserForm {
+  id?: string
   username: string
   password: string
   fullName: string
@@ -17,31 +21,48 @@ interface UserForm {
 }
 
 export default function Users() {
+  const { user: me } = useAuth()
   const { data, isLoading } = useGetUsersRestApi()
   const createUser = useCreateUserRestApi()
+  const updateUser = useUpdateUserRestApi()
+  const deleteUser = useDeleteUserRestApi()
   const users: UserItem[] = data?.data ?? []
 
   const [form, setForm] = useState<UserForm | null>(null)
   const [error, setError] = useState('')
   const set = (p: Partial<UserForm>) => setForm((f) => f && { ...f, ...p })
+  const isSaving = createUser.isPending || updateUser.isPending
 
   const save = async () => {
     if (!form) return
-    if (!form.fullName.trim() || !form.username.trim() || form.password.length < 4) {
-      return setError('نام، نام کاربری و رمز (حداقل ۴ کاراکتر) الزامی است.')
+    if (!form.fullName.trim() || !form.username.trim()) {
+      return setError('نام و نام کاربری الزامی است.')
+    }
+    if (!form.id && form.password.length < 4) {
+      return setError('رمز عبور (حداقل ۴ کاراکتر) الزامی است.')
     }
     setError('')
     try {
-      await createUser.mutateAsync({
-        username: form.username.trim(),
-        password: form.password,
-        fullName: form.fullName.trim(),
-        role: form.role,
-        active: form.active,
-      })
+      if (form.id) {
+        await updateUser.mutateAsync({
+          id: form.id,
+          fullName: form.fullName.trim(),
+          role: form.role,
+          active: form.active,
+          ...(form.password ? { password: form.password } : {}),
+        })
+      } else {
+        await createUser.mutateAsync({
+          username: form.username.trim(),
+          password: form.password,
+          fullName: form.fullName.trim(),
+          role: form.role,
+          active: form.active,
+        })
+      }
       setForm(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'خطا در ثبت کاربر')
+      setError(err instanceof Error ? err.message : 'خطا در ذخیره کاربر')
     }
   }
 
@@ -65,7 +86,7 @@ export default function Users() {
         {isLoading ? (
           <p className="p-4 text-sm text-slate-500">در حال بارگذاری...</p>
         ) : (
-          <Table head={['نام', 'نام کاربری', 'نقش', 'وضعیت']}>
+          <Table head={['نام', 'نام کاربری', 'نقش', 'وضعیت', '']}>
             {users.map((u) => (
               <tr key={u.id}>
                 <td className="font-medium">{u.fullName}</td>
@@ -75,6 +96,40 @@ export default function Users() {
                   <span className={u.active ? 'text-emerald-600' : 'text-slate-400'}>
                     {u.active ? 'فعال' : 'غیرفعال'}
                   </span>
+                </td>
+                <td className="whitespace-nowrap">
+                  <button
+                    className="text-brand-600 hover:underline"
+                    onClick={() => {
+                      setError('')
+                      setForm({
+                        id: u.id,
+                        username: u.username,
+                        password: '',
+                        fullName: u.fullName,
+                        role: u.role,
+                        active: u.active,
+                      })
+                    }}
+                  >
+                    ویرایش
+                  </button>
+                  {u.id !== me?.id && (
+                    <>
+                      <button
+                        className="ms-3 text-slate-600 hover:underline"
+                        onClick={() => updateUser.mutate({ id: u.id, active: !u.active })}
+                      >
+                        {u.active ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+                      </button>
+                      <button
+                        className="ms-3 text-rose-600 hover:underline"
+                        onClick={() => deleteUser.mutate(u.id)}
+                      >
+                        حذف
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
@@ -89,18 +144,18 @@ export default function Users() {
         </ul>
       </Card>
       {form && (
-        <Modal title="کاربر جدید" onClose={() => setForm(null)}>
+        <Modal title={form.id ? 'ویرایش کاربر' : 'کاربر جدید'} onClose={() => setForm(null)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="نام کامل"><input value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} /></Field>
-            <Field label="نام کاربری"><input dir="ltr" value={form.username} onChange={(e) => set({ username: e.target.value })} /></Field>
-            <Field label="رمز عبور"><input dir="ltr" type="password" value={form.password} onChange={(e) => set({ password: e.target.value })} /></Field>
+            <Field label="نام کاربری"><input dir="ltr" disabled={Boolean(form.id)} value={form.username} onChange={(e) => set({ username: e.target.value })} /></Field>
+            <Field label={form.id ? 'رمز عبور جدید (اختیاری)' : 'رمز عبور'}><input dir="ltr" type="password" value={form.password} onChange={(e) => set({ password: e.target.value })} /></Field>
             <Field label="نقش"><select value={form.role} onChange={(e) => set({ role: e.target.value as Role })}>{Object.entries(roleLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           </div>
           {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setForm(null)}>انصراف</Button>
-            <Button onClick={save} disabled={createUser.isPending}>
-              {createUser.isPending ? 'در حال ذخیره...' : 'ذخیره'}
+            <Button onClick={save} disabled={isSaving}>
+              {isSaving ? 'در حال ذخیره...' : 'ذخیره'}
             </Button>
           </div>
         </Modal>
