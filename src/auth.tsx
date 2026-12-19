@@ -1,6 +1,10 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import type { Role, User } from './types'
-import { getDB } from './api/store'
+import {
+  useGetMeRestApi,
+  useLoginRestApi,
+  useLogoutRestApi,
+} from './hooks/api/useAuthRestApi'
 
 /** صفحه‌ها و نقش‌های مجاز. بک‌اند هم باید همین سطح دسترسی را اعمال کند. */
 export const access: Record<string, Role[]> = {
@@ -18,48 +22,55 @@ export const access: Record<string, Role[]> = {
   users: ['admin'],
 }
 
+// نگاشت نقش بک‌اند ('acc') به نقش فرانت‌اند ('accountant')
+function normalizeRole(role: string): Role {
+  if (role === 'acc') return 'accountant'
+  return role as Role
+}
+
 interface AuthCtx {
   user: User | null
-  login: (username: string, password: string) => boolean
+  isLoading: boolean
+  login: (username: string, password: string) => Promise<void>
   logout: () => void
   can: (page: string) => boolean
 }
 
 const Ctx = createContext<AuthCtx>(null!)
-const SKEY = 'ifs-session'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [userId, setUserId] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(SKEY)
-    } catch {
-      return null
-    }
-  })
-  const user = getDB().users.find((u) => u.id === userId && u.active) ?? null
+  const { data: meData, isLoading } = useGetMeRestApi()
+  const loginMutation = useLoginRestApi()
+  const logoutRestApi = useLogoutRestApi()
 
-  const login = (username: string, password: string) => {
-    const u = getDB().users.find((x) => x.username === username.trim() && x.password === password && x.active)
-    if (!u) return false
-    try {
-      localStorage.setItem(SKEY, u.id)
-    } catch {
-      /* ignore */
-    }
-    setUserId(u.id)
-    return true
+  const apiUser = meData?.user ?? null
+  const user: User | null = apiUser
+    ? {
+        id: apiUser.id,
+        username: apiUser.username,
+        fullName: apiUser.fullName || apiUser.username,
+        role: normalizeRole(apiUser.role),
+        active: apiUser.active,
+        password: '',
+      }
+    : null
+
+  const login = async (username: string, password: string) => {
+    await loginMutation.mutateAsync({ username: username.trim(), password })
   }
+
   const logout = () => {
-    try {
-      localStorage.removeItem(SKEY)
-    } catch {
-      /* ignore */
-    }
-    setUserId(null)
+    logoutRestApi()
   }
-  const can = (page: string) => !!user && (access[page]?.includes(user.role) ?? false)
 
-  return <Ctx.Provider value={{ user, login, logout, can }}>{children}</Ctx.Provider>
+  const can = (page: string) =>
+    !!user && (access[page]?.includes(user.role) ?? false)
+
+  return (
+    <Ctx.Provider value={{ user, isLoading, login, logout, can }}>
+      {children}
+    </Ctx.Provider>
+  )
 }
 
 export const useAuth = () => useContext(Ctx)

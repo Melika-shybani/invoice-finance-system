@@ -13,6 +13,7 @@ export default function Login() {
   const [username, setU] = useState('')
   const [password, setP] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
   return (
     <div className="relative grid min-h-screen place-items-center overflow-hidden p-4">
@@ -20,9 +21,17 @@ export default function Login() {
       <div className="animate-float absolute -bottom-20 end-10 size-80 rounded-full bg-sky-400/20 blur-3xl" style={{ animationDelay: '2s' }} />
       <form
         className="animate-fade-up relative w-full max-w-sm space-y-4 rounded-3xl border border-white/60 bg-white/80 p-7 shadow-xl shadow-brand-500/10 backdrop-blur-xl"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          if (!login(username, password)) setError('نام کاربری یا رمز عبور اشتباه است.')
+          setError('')
+          setLoading(true)
+          try {
+            await login(username, password)
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'نام کاربری یا رمز عبور اشتباه است.')
+          } finally {
+            setLoading(false)
+          }
         }}
       >
         <div className="text-center">
@@ -36,8 +45,8 @@ export default function Login() {
           <input type="password" value={password} onChange={(e) => setP(e.target.value)} dir="ltr" />
         </Field>
         {error && <p className="text-sm text-rose-600">{error}</p>}
-        <Button className="w-full" onClick={undefined} type="submit">
-          ورود
+        <Button className="w-full" onClick={undefined} type="submit" disabled={loading}>
+          {loading ? 'در حال ورود...' : 'ورود'}
         </Button>
         <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
           <div className="mb-1 font-medium">حساب‌های آزمایشی (کلیک برای پر کردن):</div>
