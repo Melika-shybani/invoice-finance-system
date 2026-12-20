@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
-import { mutate } from '../api/store'
-import { cancelInvoice } from '../api/actions'
+import { toast } from 'react-toastify'
 import { useAuth } from '../auth'
 import { Button, Card, PageHeader, StatusBadge, Table } from '../components/ui'
 import { invoiceTotals } from '../lib/calc'
 import { fmt, jdate, money } from '../lib/format'
 import type { InvoiceStatus, InvoiceType } from '../types'
-import { useGetInvoicesRestApi } from '../hooks/api/useInvoicesRestApi'
+import {
+  useCancelInvoiceRestApi,
+  useGetInvoicesRestApi,
+} from '../hooks/api/useInvoicesRestApi'
 import { useGetPartiesRestApi } from '../hooks/api/usePartiesRestApi'
 
 export default function Invoices({ type }: { type: InvoiceType }) {
@@ -87,14 +89,20 @@ export default function Invoices({ type }: { type: InvoiceType }) {
 }
 
 function PurchaseCancel({ id, cancelled }: { id: string; cancelled: boolean }) {
-  const { user } = useAuth()
+  const cancelInvoiceMutation = useCancelInvoiceRestApi()
   if (cancelled) return null
   return (
     <button
       className="text-rose-600 hover:underline"
-      onClick={() => {
+      onClick={async () => {
         const r = prompt('دلیل ابطال فاکتور خرید؟')
-        if (r) mutate((d) => cancelInvoice(d, id, user!.fullName, r))
+        if (!r) return
+        try {
+          await cancelInvoiceMutation.mutateAsync({ id, reason: r })
+          toast.success('فاکتور با موفقیت ابطال شد.')
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : 'خطا در ابطال فاکتور')
+        }
       }}
     >
       ابطال
