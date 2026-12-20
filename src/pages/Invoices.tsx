@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { useAuth } from '../auth'
-import { Button, Card, PageHeader, StatusBadge, Table } from '../components/ui'
+import { Button, Card, Modal, PageHeader, StatusBadge, Table } from '../components/ui'
 import { invoiceTotals } from '../lib/calc'
 import { fmt, jdate, money } from '../lib/format'
 import type { InvoiceStatus, InvoiceType } from '../types'
@@ -90,22 +91,47 @@ export default function Invoices({ type }: { type: InvoiceType }) {
 
 function PurchaseCancel({ id, cancelled }: { id: string; cancelled: boolean }) {
   const cancelInvoiceMutation = useCancelInvoiceRestApi()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
   if (cancelled) return null
+
+  const confirmCancel = async () => {
+    try {
+      await cancelInvoiceMutation.mutateAsync({ id, reason: reason.trim() })
+      toast.success('فاکتور با موفقیت ابطال شد.')
+      setOpen(false)
+      setReason('')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'خطا در ابطال فاکتور')
+    }
+  }
+
   return (
-    <button
-      className="text-rose-600 hover:underline"
-      onClick={async () => {
-        const r = prompt('دلیل ابطال فاکتور خرید؟')
-        if (!r) return
-        try {
-          await cancelInvoiceMutation.mutateAsync({ id, reason: r })
-          toast.success('فاکتور با موفقیت ابطال شد.')
-        } catch (err) {
-          toast.error(err instanceof Error ? err.message : 'خطا در ابطال فاکتور')
-        }
-      }}
-    >
-      ابطال
-    </button>
+    <>
+      <button className="text-rose-600 hover:underline" onClick={() => setOpen(true)}>
+        ابطال
+      </button>
+      {open && (
+        <Modal title="ابطال فاکتور خرید" onClose={() => setOpen(false)}>
+          <p className="mb-3 text-sm text-slate-600">لطفاً دلیل ابطال فاکتور خرید را وارد کنید:</p>
+          <textarea
+            rows={3}
+            placeholder="دلیل ابطال..."
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setOpen(false)}>لغو</Button>
+            <Button
+              variant="danger"
+              disabled={!reason.trim() || cancelInvoiceMutation.isPending}
+              onClick={confirmCancel}
+            >
+              {cancelInvoiceMutation.isPending ? 'در حال ابطال...' : 'تأیید ابطال'}
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }

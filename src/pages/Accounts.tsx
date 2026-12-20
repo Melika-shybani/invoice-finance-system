@@ -141,7 +141,7 @@ export default function Accounts() {
               </Field>
             )}
             <Field label="موجودی اولیه">
-              <input type="number" value={edit.initial} disabled={!!edit.id} onChange={(e) => set({ initial: +e.target.value })} />
+              <input type="number" placeholder="0" value={edit.initial || ''} disabled={!!edit.id} onChange={(e) => set({ initial: +e.target.value || 0 })} />
             </Field>
           </div>
           <div className="mt-4 flex justify-end gap-2">

@@ -50,8 +50,18 @@ export const restApiKeys = {
     all: ['dashboard'] as const,
     summary: () => [...restApiKeys.dashboard.all, 'summary'] as const,
   },
+  settings: {
+    all: ['settings'] as const,
+    detail: () => [...restApiKeys.settings.all, 'detail'] as const,
+  },
   reports: {
     all: ['reports'] as const,
     byType: (type: string) => [...restApiKeys.reports.all, type] as const,
+    sales: (filters?: Record<string, unknown>) =>
+      [...restApiKeys.reports.all, 'sales', filters] as const,
+    purchases: (filters?: Record<string, unknown>) =>
+      [...restApiKeys.reports.all, 'purchases', filters] as const,
+    balances: (filters?: Record<string, unknown>) =>
+      [...restApiKeys.reports.all, 'balances', filters] as const,
   },
 }

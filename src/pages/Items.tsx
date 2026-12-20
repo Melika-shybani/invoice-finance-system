@@ -69,7 +69,7 @@ export default function Items() {
     <>
       <PageHeader title="کالا و خدمات" actions={<Button onClick={() => { setError(''); setEdit({ ...blank }) }}>+ کالا / خدمت جدید</Button>} />
       <Card>
-        <input className="mb-3 !w-60" placeholder="جستجو کد یا عنوان…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="mb-3 w-full sm:!w-60" placeholder="جستجو کد یا عنوان…" value={q} onChange={(e) => setQ(e.target.value)} />
         {isLoading ? (
           <p className="p-4 text-sm text-slate-500">در حال بارگذاری...</p>
         ) : (
@@ -94,9 +94,9 @@ export default function Items() {
             <Field label="کد"><input dir="ltr" value={edit.code} onChange={(e) => set({ code: e.target.value })} /></Field>
             <Field label="نوع"><select value={edit.kind} onChange={(e) => set({ kind: e.target.value as ItemModel['kind'] })}><option value="good">کالا</option><option value="service">خدمت</option></select></Field>
             <div className="sm:col-span-2"><Field label="عنوان"><input value={edit.title} onChange={(e) => set({ title: e.target.value })} /></Field></div>
-            <Field label="قیمت (ریال)"><input type="number" min={0} value={edit.price} onChange={(e) => set({ price: +e.target.value })} /></Field>
-            <Field label="نرخ مالیات (٪)"><input type="number" min={0} max={100} value={edit.taxRate} onChange={(e) => set({ taxRate: +e.target.value })} /></Field>
-            {edit.kind === 'good' && <Field label="موجودی"><input type="number" min={0} value={edit.stock} onChange={(e) => set({ stock: +e.target.value })} /></Field>}
+            <Field label="قیمت (ریال)"><input type="number" min={0} placeholder="0" value={edit.price || ''} onChange={(e) => set({ price: +e.target.value || 0 })} /></Field>
+            <Field label="نرخ مالیات (٪)"><input type="number" min={0} max={100} placeholder="0" value={edit.taxRate || ''} onChange={(e) => set({ taxRate: +e.target.value || 0 })} /></Field>
+            {edit.kind === 'good' && <Field label="موجودی"><input type="number" min={0} placeholder="0" value={edit.stock || ''} onChange={(e) => set({ stock: +e.target.value || 0 })} /></Field>}
           </div>
           {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
           <div className="mt-4 flex justify-end gap-2">

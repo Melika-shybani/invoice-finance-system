@@ -135,7 +135,7 @@ export default function Payments() {
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
               </select>
             </Field>
-            <Field label="مبلغ (ریال)"><input type="number" min={0} value={form.amount} onChange={(e) => set({ amount: +e.target.value })} /></Field>
+            <Field label="مبلغ (ریال)"><input type="number" min={0} placeholder="0" value={form.amount || ''} onChange={(e) => set({ amount: +e.target.value || 0 })} /></Field>
             <Field label="تاریخ" hint={jdate(form.date)}><input type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} /></Field>
             <Field label="روش">
               <select value={form.method} onChange={(e) => set({ method: e.target.value as PaymentMethod })}>

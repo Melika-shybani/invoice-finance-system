@@ -41,7 +41,7 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen">
       <aside
-        className={`fixed inset-y-0 start-0 z-40 w-64 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-4 transition-transform md:static md:translate-x-0 ${open ? "translate-x-0" : "max-md:translate-x-full"}`}
+        className={`fixed inset-y-0 start-0 z-40 w-64 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-4 transition-transform lg:static lg:translate-x-0 ${open ? "translate-x-0" : "max-lg:translate-x-full"}`}
       >
         <div className="mb-6 flex items-center gap-2">
           <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-brand-600 to-sky-400 text-lg font-bold text-white shadow-lg shadow-brand-500/30">
@@ -80,7 +80,7 @@ export default function Layout() {
       </aside>
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-slate-900/30 md:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden"
           onClick={() => setOpen(false)}
         />
       )}
@@ -88,13 +88,13 @@ export default function Layout() {
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/70 bg-white/80 px-4 py-3 backdrop-blur-md">
           <button
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm md:hidden"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm lg:hidden"
             onClick={() => setOpen(true)}
           >
             منو
           </button>
           <div className="ms-auto flex items-center gap-3 text-sm">
-            <div className="text-end">
+            <div className="text-start">
               <div className="font-medium">{user?.fullName}</div>
               <div className="text-xs text-slate-500">
                 {user && roleLabel[user.role]}

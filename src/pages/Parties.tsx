@@ -81,10 +81,10 @@ export default function Parties() {
       <PageHeader title="مشتریان و تأمین‌کنندگان" actions={<Button onClick={() => { setError(''); setEdit({ ...blank }) }}>+ طرف حساب جدید</Button>} />
       <Card>
         <div className="mb-3 flex flex-wrap gap-2">
-          <select className="!w-40" value={filter} onChange={(e) => setFilter(e.target.value as PartyKind | 'all')}>
+          <select className="w-full sm:!w-40" value={filter} onChange={(e) => setFilter(e.target.value as PartyKind | 'all')}>
             <option value="all">همه</option><option value="customer">مشتریان</option><option value="supplier">تأمین‌کنندگان</option>
           </select>
-          <input className="!w-60" placeholder="جستجو نام یا شناسه…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="w-full sm:!w-60" placeholder="جستجو نام یا شناسه…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         {isLoading ? (
           <p className="p-4 text-sm text-slate-500">در حال بارگذاری...</p>

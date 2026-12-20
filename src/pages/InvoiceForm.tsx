@@ -109,8 +109,8 @@ export default function InvoiceForm({ type }: { type: InvoiceType }) {
           <div className="space-y-3">
             {lines.length === 0 && <p className="py-4 text-center text-sm text-slate-400">ردیفی افزوده نشده است.</p>}
             {lines.map((l, i) => (
-              <div key={i} className="grid items-end gap-2 rounded-lg border border-slate-200 p-3 md:grid-cols-12">
-                <div className="md:col-span-3">
+              <div key={i} className="grid items-end gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-12">
+                <div className="sm:col-span-2 lg:col-span-3">
                   <Field label="کالا / خدمت">
                     <select value={l.itemId} onChange={(e) => pickItem(i, e.target.value)}>
                       <option value="">انتخاب…</option>
@@ -118,12 +118,12 @@ export default function InvoiceForm({ type }: { type: InvoiceType }) {
                     </select>
                   </Field>
                 </div>
-                <div className="md:col-span-1"><Field label="تعداد"><input type="number" min={0} value={l.qty} onChange={(e) => setLine(i, { qty: +e.target.value })} /></Field></div>
-                <div className="md:col-span-2"><Field label="قیمت واحد"><input type="number" min={0} value={l.unitPrice} onChange={(e) => setLine(i, { unitPrice: +e.target.value })} /></Field></div>
-                <div className="md:col-span-2"><Field label="تخفیف"><input type="number" min={0} value={l.discount} onChange={(e) => setLine(i, { discount: +e.target.value })} /></Field></div>
-                <div className="md:col-span-1"><Field label="مالیات٪"><input type="number" min={0} max={100} value={l.taxRate} onChange={(e) => setLine(i, { taxRate: +e.target.value })} /></Field></div>
-                <div className="text-sm md:col-span-2"><div className="text-slate-500">جمع ردیف</div><div className="py-2 font-medium">{money(lineTotals(l).total)}</div></div>
-                <div className="md:col-span-1"><Button variant="ghost" className="text-rose-600" onClick={() => setLines((ls) => ls.filter((_, k) => k !== i))}>حذف</Button></div>
+                <div className="lg:col-span-1"><Field label="تعداد"><input type="number" min={0} placeholder="0" value={l.qty || ''} onChange={(e) => setLine(i, { qty: +e.target.value || 0 })} /></Field></div>
+                <div className="lg:col-span-2"><Field label="قیمت واحد"><input type="number" min={0} placeholder="0" value={l.unitPrice || ''} onChange={(e) => setLine(i, { unitPrice: +e.target.value || 0 })} /></Field></div>
+                <div className="lg:col-span-2"><Field label="تخفیف"><input type="number" min={0} placeholder="0" value={l.discount || ''} onChange={(e) => setLine(i, { discount: +e.target.value || 0 })} /></Field></div>
+                <div className="lg:col-span-1"><Field label="مالیات٪"><input type="number" min={0} max={100} placeholder="0" value={l.taxRate || ''} onChange={(e) => setLine(i, { taxRate: +e.target.value || 0 })} /></Field></div>
+                <div className="text-sm lg:col-span-2"><div className="text-slate-500">جمع ردیف</div><div className="py-2 font-medium">{money(lineTotals(l).total)}</div></div>
+                <div className="lg:col-span-1"><Button variant="ghost" className="text-rose-600" onClick={() => setLines((ls) => ls.filter((_, k) => k !== i))}>حذف</Button></div>
               </div>
             ))}
           </div>

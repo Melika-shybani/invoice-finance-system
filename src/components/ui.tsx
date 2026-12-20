@@ -36,7 +36,7 @@ export function Card({ title, children, className = '', actions, delay = 0 }: { 
   return (
     <section
       style={{ animationDelay: `${delay}ms` }}
-      className={`animate-fade-up rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-sm shadow-slate-200/60 backdrop-blur transition duration-300 hover:shadow-md hover:shadow-slate-300/50 ${className}`}
+      className={`animate-fade-up rounded-2xl border border-slate-200/70 bg-white/90 p-3.5 shadow-sm shadow-slate-200/60 backdrop-blur transition duration-300 hover:shadow-md hover:shadow-slate-300/50 sm:p-5 ${className}`}
     >
       {(title || actions) && (
         <div className="mb-3 flex items-center justify-between">
