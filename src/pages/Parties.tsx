@@ -1,39 +1,80 @@
 import { useState } from 'react'
-import { mutate, useDB } from '../api/store'
-import { uid } from '../api/actions'
 import { useAuth } from '../auth'
+import { useDebounce } from '../hooks/useDebounce'
+import { ConfirmModal } from '../components/ConfirmModal'
 import { Button, Card, Field, Modal, PageHeader, Table } from '../components/ui'
-import type { Party, PartyKind } from '../types'
+import { toast } from 'react-toastify'
+import type { PartyKind } from '../types'
+import {
+  useCreatePartyRestApi,
+  useDeletePartyRestApi,
+  useGetPartiesRestApi,
+  useUpdatePartyRestApi,
+  type PartyItem,
+} from '../hooks/api/usePartiesRestApi'
 
 const kindLabel: Record<PartyKind, string> = { customer: 'مشتری', supplier: 'تأمین‌کننده', both: 'هر دو' }
-const blank: Party = { id: '', kind: 'customer', name: '', nationalId: '', economicCode: '', phone: '', address: '' }
+const blank: PartyItem = { id: '', kind: 'customer', name: '', nationalId: '', economicCode: '', phone: '', address: '' }
 
 export default function Parties() {
-  const db = useDB()
   const { user } = useAuth()
-  const [edit, setEdit] = useState<Party | null>(null)
+  const [edit, setEdit] = useState<PartyItem | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<PartyItem | null>(null)
   const [filter, setFilter] = useState<PartyKind | 'all'>('all')
   const [q, setQ] = useState('')
+  const debouncedQ = useDebounce(q, 400)
   const [error, setError] = useState('')
 
-  const rows = db.parties.filter((p) => (filter === 'all' || p.kind === filter || p.kind === 'both') && (!q || p.name.includes(q) || p.nationalId.includes(q)))
+  const { data, isLoading } = useGetPartiesRestApi({
+    kind: filter === 'all' ? '' : filter,
+    search: debouncedQ,
+  })
+  const createParty = useCreatePartyRestApi()
+  const updateParty = useUpdatePartyRestApi()
+  const deleteParty = useDeletePartyRestApi()
 
-  const save = () => {
+  const rows: PartyItem[] = data?.data ?? []
+  const isSaving = createParty.isPending || updateParty.isPending
+
+  const save = async () => {
     if (!edit) return
     if (!edit.name.trim()) return setError('نام الزامی است.')
-    if (!/^\d{10,11}$/.test(edit.nationalId)) return setError('شناسه ملی (۱۱ رقم) یا کد ملی (۱۰ رقم) نامعتبر است.')
-    if (edit.economicCode && !/^\d{12,14}$/.test(edit.economicCode)) return setError('کد اقتصادی باید ۱۲ تا ۱۴ رقم باشد.')
-    mutate((d) => {
-      if (edit.id) d.parties[d.parties.findIndex((p) => p.id === edit.id)] = edit
-      else d.parties.push({ ...edit, id: uid() })
-    })
-    setEdit(null)
+    if (edit.nationalId && !/^\d{10,11}$/.test(edit.nationalId)) {
+      return setError('شناسه ملی (۱۱ رقم) یا کد ملی (۱۰ رقم) نامعتبر است.')
+    }
+    if (edit.economicCode && !/^\d{12,14}$/.test(edit.economicCode)) {
+      return setError('کد اقتصادی باید ۱۲ تا ۱۴ رقم باشد.')
+    }
+    setError('')
+    try {
+      const payload = {
+        name: edit.name.trim(),
+        kind: edit.kind,
+        nationalId: edit.nationalId || undefined,
+        economicCode: edit.economicCode || undefined,
+        phone: edit.phone || undefined,
+        address: edit.address || undefined,
+      }
+      if (edit.id) await updateParty.mutateAsync({ id: edit.id, ...payload })
+      else await createParty.mutateAsync(payload)
+      setEdit(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'خطا در ذخیره طرف حساب')
+    }
   }
-  const remove = (p: Party) => {
-    if (db.invoices.some((i) => i.partyId === p.id) || db.payments.some((x) => x.partyId === p.id)) return alert('این طرف حساب در اسناد استفاده شده و قابل حذف نیست.')
-    if (confirm(`«${p.name}» حذف شود؟`)) mutate((d) => void (d.parties = d.parties.filter((x) => x.id !== p.id)))
+
+  const remove = async () => {
+    if (!confirmDelete) return
+    try {
+      await deleteParty.mutateAsync(confirmDelete.id)
+      toast.success('طرف حساب با موفقیت حذف شد.')
+      setConfirmDelete(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'خطا در حذف طرف حساب')
+    }
   }
-  const set = (patch: Partial<Party>) => setEdit((e) => e && { ...e, ...patch })
+
+  const set = (patch: Partial<PartyItem>) => setEdit((e) => e && { ...e, ...patch })
 
   return (
     <>
@@ -45,18 +86,22 @@ export default function Parties() {
           </select>
           <input className="!w-60" placeholder="جستجو نام یا شناسه…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <Table head={['نام', 'نوع', 'شناسه/کد ملی', 'کد اقتصادی', 'تلفن', 'نشانی', '']} empty={rows.length === 0}>
-          {rows.map((p) => (
-            <tr key={p.id}>
-              <td className="font-medium">{p.name}</td><td>{kindLabel[p.kind]}</td>
-              <td className="num">{p.nationalId}</td><td className="num">{p.economicCode || '—'}</td><td className="num">{p.phone}</td><td className="max-w-56 truncate">{p.address}</td>
-              <td className="whitespace-nowrap">
-                <button className="text-brand-600 hover:underline" onClick={() => { setError(''); setEdit(p) }}>ویرایش</button>
-                {user?.role !== 'sales' && <button className="ms-3 text-rose-600 hover:underline" onClick={() => remove(p)}>حذف</button>}
-              </td>
-            </tr>
-          ))}
-        </Table>
+        {isLoading ? (
+          <p className="p-4 text-sm text-slate-500">در حال بارگذاری...</p>
+        ) : (
+          <Table head={['نام', 'نوع', 'شناسه/کد ملی', 'کد اقتصادی', 'تلفن', 'نشانی', '']} empty={rows.length === 0}>
+            {rows.map((p) => (
+              <tr key={p.id}>
+                <td className="font-medium">{p.name}</td><td>{kindLabel[p.kind]}</td>
+                <td className="num">{p.nationalId || '—'}</td><td className="num">{p.economicCode || '—'}</td><td className="num">{p.phone || '—'}</td><td className="max-w-56 truncate">{p.address || '—'}</td>
+                <td className="whitespace-nowrap">
+                  <button className="text-brand-600 hover:underline" onClick={() => { setError(''); setEdit(p) }}>ویرایش</button>
+                  {user?.role !== 'sales' && <button className="ms-3 text-rose-600 hover:underline" onClick={() => setConfirmDelete(p)}>حذف</button>}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
       </Card>
       {edit && (
         <Modal title={edit.id ? 'ویرایش طرف حساب' : 'طرف حساب جدید'} onClose={() => setEdit(null)}>
@@ -69,8 +114,19 @@ export default function Parties() {
             <div className="sm:col-span-2"><Field label="نشانی"><textarea rows={2} value={edit.address} onChange={(e) => set({ address: e.target.value })} /></Field></div>
           </div>
           {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
-          <div className="mt-4 flex justify-end gap-2"><Button variant="ghost" onClick={() => setEdit(null)}>انصراف</Button><Button onClick={save}>ذخیره</Button></div>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setEdit(null)}>انصراف</Button>
+            <Button onClick={save} disabled={isSaving}>{isSaving ? 'در حال ذخیره...' : 'ذخیره'}</Button>
+          </div>
         </Modal>
+      )}
+      {confirmDelete && (
+        <ConfirmModal
+          message={`آیا از حذف «${confirmDelete.name}» مطمئن هستید؟`}
+          loading={deleteParty.isPending}
+          onConfirm={remove}
+          onClose={() => setConfirmDelete(null)}
+        />
       )}
     </>
   )

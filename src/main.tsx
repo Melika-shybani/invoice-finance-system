@@ -11,6 +11,8 @@ import '@fontsource/vazirmatn/latin-700.css'
 import './index.css'
 import App from './App'
 import { AuthProvider } from './auth'
+import { ToastContainer } from 'react-toastify'
+import 'react-toastify/dist/ReactToastify.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <AuthProvider>
           <App />
+          <ToastContainer position="bottom-left" rtl autoClose={3000} />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

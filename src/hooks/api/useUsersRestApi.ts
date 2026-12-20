@@ -96,6 +96,26 @@ export function useUpdateUserRestApi() {
 }
 
 /**
+ * تغییر وضعیت فعال/غیرفعال کاربر (POST /api/users/:id/toggle-status)
+ */
+export function useToggleUserStatusRestApi() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      restApiClient<{ success: boolean; message: string; data: UserItem }>(
+        `/users/${id}/toggle-status`,
+        {
+          method: 'POST',
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: restApiKeys.users.all })
+    },
+  })
+}
+
+/**
  * حذف کاربر (DELETE /api/users/:id)
  */
 export function useDeleteUserRestApi() {

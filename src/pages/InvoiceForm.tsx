@@ -1,58 +1,94 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { mutate, useDB } from '../api/store'
-import { createInvoice, updateInvoice } from '../api/actions'
-import { useAuth } from '../auth'
+import { toast } from 'react-toastify'
 import { Button, Card, Field, PageHeader } from '../components/ui'
 import { invoiceTotals, lineTotals } from '../lib/calc'
 import { fmt, jdate, money, today } from '../lib/format'
 import type { InvoiceLine, InvoiceType } from '../types'
+import {
+  useCreateInvoiceRestApi,
+  useGetInvoiceByIdRestApi,
+  useUpdateInvoiceRestApi,
+} from '../hooks/api/useInvoicesRestApi'
+import { useGetPartiesRestApi } from '../hooks/api/usePartiesRestApi'
+import { useGetItemsRestApi } from '../hooks/api/useItemsRestApi'
 
 export default function InvoiceForm({ type }: { type: InvoiceType }) {
   const { id } = useParams()
-  const db = useDB()
-  const { user } = useAuth()
   const nav = useNavigate()
-  const existing = id ? db.invoices.find((i) => i.id === id) : undefined
   const sale = type === 'sale'
 
-  const [date, setDate] = useState(existing?.date ?? today())
-  const [partyId, setPartyId] = useState(existing?.partyId ?? '')
-  const [description, setDescription] = useState(existing?.description ?? '')
-  const [lines, setLines] = useState<InvoiceLine[]>(existing?.lines ?? [])
+  const { data: existingData } = useGetInvoiceByIdRestApi(id ?? '')
+  const existing = existingData?.data
+  const { data: partiesData } = useGetPartiesRestApi()
+  const { data: itemsData } = useGetItemsRestApi()
+
+  const createInvoice = useCreateInvoiceRestApi()
+  const updateInvoice = useUpdateInvoiceRestApi()
+  const isSaving = createInvoice.isPending || updateInvoice.isPending
+
+  const [date, setDate] = useState(today())
+  const [partyId, setPartyId] = useState('')
+  const [description, setDescription] = useState('')
+  const [lines, setLines] = useState<InvoiceLine[]>([])
   const [error, setError] = useState('')
 
-  const parties = db.parties.filter((p) => p.kind === 'both' || p.kind === (sale ? 'customer' : 'supplier'))
+  useEffect(() => {
+    if (!existing) return
+    if (existing.date) setDate(existing.date.slice(0, 10))
+    if (existing.partyId) {
+      setPartyId(typeof existing.partyId === 'object' ? (existing.partyId.id ?? existing.partyId._id ?? '') : existing.partyId)
+    }
+    setDescription(existing.description ?? '')
+    setLines(
+      (existing.lines ?? []).map((l) => ({
+        itemId: l.itemId,
+        title: l.title,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+        discount: l.discount ?? 0,
+        taxRate: l.taxRate ?? 10,
+      })),
+    )
+  }, [existing])
+
+  const allParties = partiesData?.data ?? []
+  const allItems = itemsData?.data ?? []
+  const parties = allParties.filter((p) => p.kind === 'both' || p.kind === (sale ? 'customer' : 'supplier'))
   const t = invoiceTotals(lines)
 
   const setLine = (i: number, patch: Partial<InvoiceLine>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)))
   const pickItem = (i: number, itemId: string) => {
-    const it = db.items.find((x) => x.id === itemId)
+    const it = allItems.find((x) => x.id === itemId)
     if (it) setLine(i, { itemId, title: it.title, unitPrice: it.price, taxRate: it.taxRate })
   }
   const addLine = () => setLines((ls) => [...ls, { itemId: '', title: '', qty: 1, unitPrice: 0, discount: 0, taxRate: 10 }])
 
-  const save = () => {
+  const save = async () => {
     if (!partyId) return setError('طرف حساب را انتخاب کنید.')
     if (lines.length === 0 || lines.some((l) => !l.itemId)) return setError('حداقل یک ردیف کامل لازم است.')
-    const input = { type, date, partyId, lines, description, refId: existing?.refId }
+    setError('')
+    const payload = { type, date, partyId, lines, description }
     try {
-      const saved = mutate((d) => {
-        if (existing) {
-          updateInvoice(d, existing.id, input, user!.fullName)
-          return existing
-        }
-        return createInvoice(d, input, user!.fullName)
-      })
-      nav(sale ? `/einvoices/${saved.id}` : '/purchases')
+      if (existing) {
+        await updateInvoice.mutateAsync({ id: existing.id, ...payload })
+        toast.success('فاکتور با موفقیت ویرایش شد.')
+        nav(sale ? `/einvoices/${existing.id}` : '/purchases')
+      } else {
+        const res = await createInvoice.mutateAsync(payload)
+        toast.success('فاکتور با موفقیت ثبت شد.')
+        nav(sale ? `/einvoices/${res.data.id}` : '/purchases')
+      }
     } catch (e) {
-      setError((e as Error).message)
+      const msg = (e as Error).message
+      setError(msg)
+      toast.error(msg)
     }
   }
 
   return (
     <>
-      <PageHeader title={existing ? `ویرایش صورتحساب شماره ${fmt(existing.number)}` : sale ? 'فاکتور فروش جدید' : 'فاکتور خرید جدید'} />
+      <PageHeader title={existing ? `ویرایش صورتحساب شماره ${fmt(existing.number ?? 0)}` : sale ? 'فاکتور فروش جدید' : 'فاکتور خرید جدید'} />
       <div className="space-y-4">
         <Card>
           <div className="grid gap-3 md:grid-cols-3">
@@ -78,7 +114,7 @@ export default function InvoiceForm({ type }: { type: InvoiceType }) {
                   <Field label="کالا / خدمت">
                     <select value={l.itemId} onChange={(e) => pickItem(i, e.target.value)}>
                       <option value="">انتخاب…</option>
-                      {db.items.map((it) => <option key={it.id} value={it.id}>{it.code} - {it.title}</option>)}
+                      {allItems.map((it) => <option key={it.id} value={it.id}>{it.code} - {it.title}</option>)}
                     </select>
                   </Field>
                 </div>
@@ -101,7 +137,9 @@ export default function InvoiceForm({ type }: { type: InvoiceType }) {
 
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <div className="flex gap-2">
-          <Button onClick={save}>{sale ? 'ذخیره به عنوان پیش‌نویس' : 'ثبت فاکتور خرید'}</Button>
+          <Button onClick={save} disabled={isSaving}>
+            {isSaving ? 'در حال ثبت...' : sale ? 'ذخیره به عنوان پیش‌نویس' : 'ثبت فاکتور خرید'}
+          </Button>
           <Button variant="ghost" onClick={() => nav(-1)}>انصراف</Button>
         </div>
       </div>

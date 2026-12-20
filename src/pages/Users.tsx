@@ -7,6 +7,7 @@ import {
   useCreateUserRestApi,
   useDeleteUserRestApi,
   useGetUsersRestApi,
+  useToggleUserStatusRestApi,
   useUpdateUserRestApi,
   type UserItem,
 } from '../hooks/api/useUsersRestApi'
@@ -25,6 +26,7 @@ export default function Users() {
   const { data, isLoading } = useGetUsersRestApi()
   const createUser = useCreateUserRestApi()
   const updateUser = useUpdateUserRestApi()
+  const toggleStatus = useToggleUserStatusRestApi()
   const deleteUser = useDeleteUserRestApi()
   const users: UserItem[] = data?.data ?? []
 
@@ -118,7 +120,7 @@ export default function Users() {
                     <>
                       <button
                         className="ms-3 text-slate-600 hover:underline"
-                        onClick={() => updateUser.mutate({ id: u.id, active: !u.active })}
+                        onClick={() => toggleStatus.mutate(u.id)}
                       >
                         {u.active ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
                       </button>

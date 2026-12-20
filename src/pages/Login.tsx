@@ -12,6 +12,7 @@ export default function Login() {
   const { login } = useAuth()
   const [username, setU] = useState('')
   const [password, setP] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -42,7 +43,23 @@ export default function Login() {
           <input value={username} onChange={(e) => setU(e.target.value)} autoFocus dir="ltr" />
         </Field>
         <Field label="رمز عبور">
-          <input type="password" value={password} onChange={(e) => setP(e.target.value)} dir="ltr" />
+          <div className="relative">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setP(e.target.value)}
+              dir="ltr"
+              className="pe-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((s) => !s)}
+              className="absolute inset-y-0 start-2 flex items-center text-xs text-slate-500 hover:text-slate-700"
+              aria-label={showPassword ? 'مخفی کردن رمز عبور' : 'نمایش رمز عبور'}
+            >
+              {showPassword ? '🙈' : '👁️'}
+            </button>
+          </div>
         </Field>
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <Button className="w-full" onClick={undefined} type="submit" disabled={loading}>
