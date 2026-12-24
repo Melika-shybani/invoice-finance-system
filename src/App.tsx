@@ -24,7 +24,17 @@ function Guard({ page, children }: { page: string; children: ReactNode }) {
 }
 
 export default function App() {
-  const { user } = useAuth()
+  const { user, isLoading } = useAuth()
+  if (isLoading) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-slate-50">
+        <div className="flex flex-col items-center gap-3 text-slate-600">
+          <div className="size-10 animate-spin rounded-full border-4 border-brand-600 border-t-transparent" />
+          <span className="text-sm font-medium">در حال بررسی ورود و دریافت اطلاعات...</span>
+        </div>
+      </div>
+    )
+  }
   if (!user) return <Login />
   return (
     <Routes>
